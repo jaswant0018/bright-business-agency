@@ -1,5 +1,11 @@
 
 import React, { useEffect, useState, useRef } from "react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import Lenis from "lenis";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 import {
   BUSINESS,
   whatsappUrl,
@@ -47,6 +53,15 @@ const services = [
   }
 ];
 
+const serviceImages = [
+  "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1559028006-448665bd7c7f?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?auto=format&fit=crop&w=900&q=82"
+];
+
 // PORTFOLIO CONCEPTS
 const projects = [
   {
@@ -86,37 +101,46 @@ const process = [
   ["04", "Review & launch", "We test the key pages, collect your feedback and prepare the site for launch."]
 ];
 
-// SCROLL REVEAL
+// GSAP SCROLL REVEAL
 function Reveal({ children, className = "", delay = 0 }) {
-  const [visible, setVisible] = useState(false);
   const ref = useRef(null);
 
-  useEffect(() => {
-    const node = ref.current;
+  useGSAP(
+    () => {
+      const node = ref.current;
+      if (!node) return;
 
-    if (!node) return;
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.unobserve(node);
+      if (reduceMotion) {
+        gsap.set(node, { clearProps: "all" });
+        return;
+      }
+
+      gsap.fromTo(
+        node,
+        { autoAlpha: 0, y: 28 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.85,
+          delay: delay / 1000,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: node,
+            start: "top 88%",
+            once: true
+          }
         }
-      },
-      { threshold: 0.12 }
-    );
-
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, []);
+      );
+    },
+    { scope: ref, dependencies: [delay], revertOnUpdate: true }
+  );
 
   return (
-    <div
-      ref={ref}
-      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
-      style={{ "--reveal-delay": `${delay}ms` }}
-    >
+    <div ref={ref} className={`reveal ${className}`}>
       {children}
     </div>
   );
@@ -146,6 +170,8 @@ function Header() {
   const links = [
     ["Services", "#services"],
     ["Our work", "#work"],
+    ["Why us", "#why-us"],
+    ["Process", "#process"],
     ["About", "#about"],
     ["Contact", "#contact"]
   ];
@@ -204,6 +230,12 @@ function HeroVisual() {
       aria-label="Illustration of a website displayed on desktop and mobile screens"
     >
       <div className="visual-glow" />
+      <div className="hero-photo-slider" aria-label="Website design and business photography">
+        <div className="hero-photo hero-photo-one" />
+        <div className="hero-photo hero-photo-two" />
+        <div className="hero-photo hero-photo-three" />
+        <div className="hero-photo-caption"><span className="hero-photo-live" /> DESIGN THAT MOVES BUSINESS FORWARD</div>
+      </div>
 
       <div className="floating-chip chip-top">
         <span className="chip-dot" />
@@ -434,6 +466,58 @@ function ContactForm() {
 
 // MAIN WEBSITE
 export default function App() {
+  useGSAP(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+    gsap.to(".hero-photo-slider", {
+      yPercent: 10, rotate: 0,
+      ease: "none",
+      scrollTrigger: { trigger: ".hero-section", start: "top top", end: "bottom top", scrub: 1 }
+    });
+    gsap.to(".promise-image", {
+      y: -35, rotate: 0,
+      ease: "none",
+      scrollTrigger: { trigger: ".promise-section", start: "top bottom", end: "bottom top", scrub: 1 }
+    });
+    gsap.utils.toArray(".impact-watermark").forEach((item, index) => {
+      gsap.fromTo(item, { y: 18 }, {
+        y: -18, ease: "none",
+        scrollTrigger: { trigger: item, start: "top bottom", end: "bottom top", scrub: 1 }
+      });
+    });
+  });
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (reduceMotion) return undefined;
+
+    const lenis = new Lenis({
+      duration: 1.05,
+      smoothWheel: true,
+      wheelMultiplier: 1,
+      touchMultiplier: 1,
+      anchors: true
+    });
+
+    let animationFrameId;
+
+    const raf = (time) => {
+      lenis.raf(time);
+      animationFrameId = requestAnimationFrame(raf);
+    };
+
+    lenis.on("scroll", ScrollTrigger.update);
+    animationFrameId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      lenis.destroy();
+    };
+  }, []);
+
   return (
     <>
       <Header />
@@ -558,6 +642,7 @@ export default function App() {
                 <div className="col-md-6 col-lg-4" key={service.title}>
                   <Reveal delay={i * 65}>
                     <article className="service-card h-100">
+                      <div className="service-photo-wrap"><img src={serviceImages[i]} alt={`${service.title} visual`} loading="lazy"/><span className="service-photo-glow"/></div>
                       <div className="service-card-top">
                         <span className="service-icon">
                           <i className={`bi ${service.icon}`} />
@@ -616,6 +701,7 @@ export default function App() {
                   <Reveal delay={i * 90}>
                     <article className="project-card h-100">
                       <div className={`project-preview ${project.tone}`}>
+                        <div className={`project-photo project-photo-${project.tone}`} />
                         <div className="preview-browser">
                           <span />
                           <span />
@@ -777,7 +863,7 @@ export default function App() {
         </section>
 
         {/* PROCESS SECTION */}
-        <section className="process-section section-space">
+        <section className="process-section section-space" id="process">
           <div className="container">
             <Reveal>
               <SectionHeading
@@ -808,6 +894,48 @@ export default function App() {
               ))}
             </div>
           </div>
+        </section>
+
+        {/* IMPACT / STATS SECTION */}
+        <section className="impact-section section-space" id="why-us">
+          <div className="container">
+            <div className="row align-items-end g-4 mb-5">
+              <div className="col-lg-7"><Reveal><SectionHeading eyebrow="THE BRIGHT DIFFERENCE" title={<>Small business deserves <span>big digital energy.</span></>} text="A good website should look sharp, feel effortless and make the next step obvious." /></Reveal></div>
+              <div className="col-lg-5"><Reveal delay={100}><p className="impact-side-copy">We combine thoughtful design, practical development and clear communication to create websites that work hard for your business.</p></Reveal></div>
+            </div>
+            <div className="impact-grid">
+              <Reveal><div className="impact-card impact-card-feature"><span className="impact-icon"><i className="bi bi-lightning-charge-fill" /></span><strong>Made to make<br/>you stand out.</strong><p>Distinctive design with a clear purpose behind every section.</p><span className="impact-watermark">01</span></div></Reveal>
+              <Reveal delay={80}><div className="impact-card"><span className="impact-icon"><i className="bi bi-phone" /></span><strong>Every screen,<br/>beautifully handled.</strong><p>Responsive experiences for mobile, tablet and desktop.</p><span className="impact-watermark">02</span></div></Reveal>
+              <Reveal delay={160}><div className="impact-card"><span className="impact-icon"><i className="bi bi-chat-heart" /></span><strong>Clear from<br/>start to launch.</strong><p>Friendly collaboration, practical advice and no unnecessary jargon.</p><span className="impact-watermark">03</span></div></Reveal>
+              <Reveal delay={240}><div className="impact-card"><span className="impact-icon"><i className="bi bi-rocket-takeoff" /></span><strong>Built for your<br/>next chapter.</strong><p>A flexible foundation you can grow with as your business evolves.</p><span className="impact-watermark">04</span></div></Reveal>
+            </div>
+          </div>
+        </section>
+
+        {/* INDUSTRIES WE HELP */}
+        <section className="industries-section section-space" id="industries">
+          <div className="container">
+            <Reveal><SectionHeading eyebrow="WHO WE WORK WITH" title={<>Your industry. Your story. <span>Your website.</span></>} text="From neighbourhood businesses to growing brands, we shape the experience around the people you want to reach." /></Reveal>
+            <div className="industry-list">
+              {[["bi-shop","Retail & boutiques"],["bi-cup-hot","Restaurants & cafés"],["bi-scissors","Salons & wellness"],["bi-hospital","Healthcare"],["bi-building","Real estate"],["bi-mortarboard","Education"],["bi-house-gear","Home services"],["bi-briefcase","Consultants & professionals"]].map(([icon,label],i)=><Reveal key={label} delay={i*45}><div className="industry-pill"><i className={`bi ${icon}`} /><span>{label}</span><i className="bi bi-arrow-up-right industry-arrow" /></div></Reveal>)}
+            </div>
+          </div>
+        </section>
+
+        {/* TESTIMONIAL / PROMISE SECTION */}
+        <section className="promise-section section-space">
+          <div className="container">
+            <div className="promise-panel">
+              <div className="promise-orb promise-orb-one"/><div className="promise-orb promise-orb-two"/>
+              <Reveal><div className="promise-content"><span className="eyebrow eyebrow-light">A PARTNER, NOT JUST A PROVIDER</span><h2>Good work starts with<br/><em>understanding your business.</em></h2><p>We listen first, bring ideas to the table and keep the process collaborative. Your website should feel like your brand — only clearer, sharper and ready for what's next.</p><a href="#contact" className="btn btn-orange">Let's build something meaningful <i className="bi bi-arrow-up-right ms-2"/></a></div></Reveal>
+              <div className="promise-visual"><div className="promise-image"/><div className="promise-sticker"><i className="bi bi-brightness-high-fill"/><span>BRIGHT<br/>IDEAS<br/>BUILT WELL</span></div></div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ SECTION */}
+        <section className="faq-section section-space" id="faq">
+          <div className="container"><div className="row g-5"><div className="col-lg-5"><Reveal><SectionHeading eyebrow="GOOD TO KNOW" title={<>A few things, <span>answered.</span></>} text="Have a question before getting started? Here are a few helpful details."/><a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="faq-contact-link">Still curious? Chat with us <i className="bi bi-arrow-up-right"/></a></Reveal></div><div className="col-lg-7"><div className="faq-list">{[["How much does a website cost?","Every project is different. Share your goals, pages and required features and we'll suggest a practical scope and estimate."],["Will my website work on mobile?","Absolutely. We build responsive layouts so your website adapts to mobile, tablet and desktop screens."],["Can I update the website myself?","Yes, where the project uses a content management system. We can walk you through the basic editing process."],["Do you help with domain and hosting?","We can guide you in choosing and connecting domain and hosting services. Third-party subscription charges are separate."],["How do we get started?","Send us a message with a little about your business. We'll discuss your goals, timeline and next steps before work begins."]].map(([q,a],i)=><details className="faq-item" key={q} open={i===0}><summary><span>{String(i+1).padStart(2,"0")}</span>{q}<i className="bi bi-plus-lg"/></summary><p>{a}</p></details>)}</div></div></div></div>
         </section>
 
         {/* CALL TO ACTION */}
@@ -973,6 +1101,15 @@ export default function App() {
             </div>
 
             <div className="footer-links">
+              <span>OUR SERVICES</span>
+              <a href="#services">Business websites</a>
+              <a href="#services">E-commerce stores</a>
+              <a href="#services">Website redesign</a>
+              <a href="#services">Landing pages</a>
+              <a href="#services">Website care</a>
+            </div>
+
+            <div className="footer-links">
               <span>GET IN TOUCH</span>
 
               <a
@@ -1006,6 +1143,12 @@ export default function App() {
 
           </div>
 
+          <div className="footer-social-row">
+            <span>LET'S MAKE YOUR BUSINESS MORE VISIBLE.</span>
+            <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><i className="bi bi-whatsapp"/></a>
+            <a href={emailUrl()} aria-label="Email"><i className="bi bi-envelope"/></a>
+            <a href="#home" aria-label="Back to top"><i className="bi bi-arrow-up"/></a>
+          </div>
           <div className="footer-bottom">
             <span>
               © {new Date().getFullYear()} {BUSINESS.name}.
